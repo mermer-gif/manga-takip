@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manga Takip</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#111; color:#eee; padding:20px; max-width:900px; margin:auto; }
+    body.light { background:#f5f5f5; color:#111; }
+    h1 { color:#f5c542; text-align:center; }
+    body.light h1 { color:#222; }
+    input, select, button { padding:10px; margin:6px 0; width:100%; box-sizing:border-box; }
+    button { cursor:pointer; background:#f5c542; border:none; font-weight:bold; }
+    body.light button { background:#333; color:#fff; }
+    table { width:100%; border-collapse: collapse; margin-top:20px; font-size:14px; }
+    th, td { border:1px solid #444; padding:8px; text-align:center; }
+    body.light th, body.light td { border:1px solid #ccc; }
+    th { background:#222; }
+    body.light th { background:#ddd; }
+    img { width:60px; border-radius:6px; }
+    .topbar { display:flex; gap:10px; flex-wrap:wrap; }
+  </style>
+</head>
+<body>
+  <h1>📚 Manga Takip</h1>
+
+  <div class="topbar">
+    <input id="search" placeholder="Manga ara..." oninput="render()">
+    <select id="sort" onchange="render()">
+      <option value="name">İsme Göre</option>
+      <option value="chapter">Bölüme Göre</option>
+      <option value="rating">Puana Göre</option>
+    </select>
+    <button onclick="toggleTheme()">🎨 Tema Değiştir</button>
+    <button onclick="backup()">📦 Yedek Al</button>
+    <input type="file" id="restore" onchange="restore(this.files[0])">
+  </div>
+
+  <input id="name" placeholder="Manga Adı" />
+  <input id="chapter" placeholder="Son Okunan Bölüm" />
+  <input id="image" type="file" accept="image/*" />
+
+  <select id="status">
+    <option value="Devam Ediyor">Devam Ediyor</option>
+    <option value="Okundu">Okundu</option>
+    <option value="Bırakıldı">Bırakıldı</option>
+  </select>
+
+  <select id="rating">
+    <option value="">Puan</option>
+    <option>⭐</option><option>⭐⭐</option><option>⭐⭐⭐</option><option>⭐⭐⭐⭐</option><option>⭐⭐⭐⭐⭐</option>
+  </select>
+
+  <button onclick="addManga()">Kaydet</button>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Kapak</th>
+        <th>Manga</th>
+        <th>Bölüm</th>
+        <th>Durum</th>
+        <th>Puan</th>
+        <th>İşlem</th>
+      </tr>
+    </thead>
+    <tbody id="list"></tbody>
+  </table>
+
+<script>
+let data = JSON.parse(localStorage.getItem('mangalar') || '[]');
+let editIndex = null;
+
+function render() {
+  const list = document.getElementById('list');
+  const q = document.getElementById('search').value.toLowerCase();
+  const sort = document.getElementById('sort').value;
+
+  let filtered = data.filter(m => m.name.toLowerCase().includes(q));
+
+  filtered.sort((a,b)=> (a[sort]||'').toString().localeCompare((b[sort]||'').toString()));
+
+  list.innerHTML = '';
+  filtered.forEach((m,i)=>{
+    list.innerHTML += `<tr>
+      <td>${m.image?`<img src="${m.image}">`:'-'}</td>
+      <td>${m.name}</td>
+      <td>${m.chapter}</td>
+      <td>${m.status}</td>
+      <td>${m.rating||'-'}</td>
+      <td>
+        <button onclick="editManga(${i})">✏️</button>
+        <button onclick="removeManga(${i})">❌</button>
+      </td>
+    </tr>`;
+  });
+  localStorage.setItem('mangalar', JSON.stringify(data));
+}
+
+function addManga() {
+  const nameVal = document.getElementById('name').value;
+  const chapterVal = document.getElementById('chapter').value;
+  const statusVal = document.getElementById('status').value;
+  const ratingVal = document.getElementById('rating').value;
+  const imageInput = document.getElementById('image');
+
+  if (!nameVal) return alert('Manga adı gir');
+
+  const save = (img) => {
+    const manga = { name: nameVal, chapter: chapterVal, status: statusVal, rating: ratingVal, image: img };
+    if (editIndex !== null) {
+      data[editIndex] = manga;
+      editIndex = null;
+    } else {
+      data.push(manga);
+    }
+    localStorage.setItem('mangalar', JSON.stringify(data));
+    render();
+    document.getElementById('name').value = '';
+    document.getElementById('chapter').value = '';
+    imageInput.value = '';
+  };
+
+  if (imageInput.files && imageInput.files[0]) {
+    const r = new FileReader();
+    r.onload = e => save(e.target.result);
+    r.readAsDataURL(imageInput.files[0]);
+  } else {
+    save(null);
+  }
+}
+
+function editManga(i){ const m=data[i]; nameInput.value=m.name; chapter.value=m.chapter; status.value=m.status; rating.value=m.rating; editIndex=i; }
+function removeManga(i){ data.splice(i,1); render(); }
+
+function backup(){
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='manga_yedek.json'; a.click();
+}
+
+function restore(file){
+  const r=new FileReader(); r.onload=e=>{ data=JSON.parse(e.target.result); render(); }; r.readAsText(file);
+}
+
+function toggleTheme(){ document.body.classList.toggle('light'); }
+
+render();
+</script>
+</body>
+</html>
